@@ -1,0 +1,11 @@
+{
+  "name": "lywus-gguf-inspector",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Offline, bounded GGUF metadata and tensor directory inspector",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "lywus-gguf-inspect": "./cli.mjs" },
+  "scripts": { "test": "node --test" }
+}
