@@ -70,14 +70,14 @@ class Reader {
 }
 
 const keepKey = key => /^(general\.(architecture|name|file_type|quantization_version|alignment)|split\.(no|count|tensors\.count)|[a-z0-9_]+\.(context_length|embedding_length|block_count|attention\.head_count|attention\.head_count_kv))$/.test(key);
-function header(fd, size) {
+function header(fd, size, includeTensorNames) {
   const r = new Reader(fd, size);
   if (!r.take(4).equals(Buffer.from('GGUF'))) fail('Not a GGUF file');
   const version = r.u32();
   if (version !== 3) fail('Unsupported GGUF version or byte order (only little-endian v3)');
   const tensorCount = bounded(r.u64(), LIMIT.tensors, 'Tensor count');
   const metadataCount = bounded(r.u64(), LIMIT.entries, 'Metadata count');
-  const metadata = Object.create(null), keys = new Set();
+  const metadata = Object.create(null), metadataTypes = Object.create(null), keys = new Set();
   let alignment = 32;
   for (let i = 0; i < metadataCount; i++) {
     const key = r.str(LIMIT.key);
@@ -89,6 +89,7 @@ function header(fd, size) {
       if (type !== 4 || !Number.isInteger(value) || value < 8 || value > 65536 || value % 8 !== 0) fail('Unsupported or invalid alignment');
       alignment = value;
     }
+    if (keep) metadataTypes[key] = type;
     if (keep) metadata[key] = typeof value === 'string' && value.length > 4096 ? { omitted: 'large string', length: value.length } : value;
   }
   const names = new Set(), offsets = new Set(), tensorTypes = Object.create(null);
@@ -110,18 +111,19 @@ function header(fd, size) {
   const dataStart = r.pos + (alignment - r.pos % alignment) % alignment;
   if (tensorCount && (dataStart > size || maxOffset >= BigInt(size - dataStart))) fail('Tensor offset outside file');
   return { format: 'GGUF', version, fileBytes: size, metadataCount, tensorCount, alignment,
-    tensorDataOffset: tensorCount ? dataStart : null, metadata, tensorTypes,
+    tensorDataOffset: tensorCount ? dataStart : null, metadata, metadataTypes, tensorTypes,
+    ...(includeTensorNames ? { tensorNames: [...names] } : {}),
     assessment: 'HEADER_INSPECTED', tensorPayloadVerified: false };
 }
 
-export function inspectFile(path, { sha256 = false, expectedSha256 } = {}) {
+export function inspectFile(path, { sha256 = false, expectedSha256, includeTensorNames = false } = {}) {
   if (expectedSha256 !== undefined && !/^[a-fA-F0-9]{64}$/.test(expectedSha256)) fail('Expected SHA-256 must be 64 hex digits');
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
     const before = fstatSync(fd, { bigint: true });
     if (!before.isFile() || before.size > BigInt(Number.MAX_SAFE_INTEGER)) fail('Expected a regular file with a safely representable size');
     const size = Number(before.size);
-    const report = header(fd, size);
+    const report = header(fd, size, includeTensorNames);
     if (sha256 || expectedSha256 !== undefined) {
       const hash = createHash('sha256'), buffer = Buffer.allocUnsafe(1024 * 1024);
       for (let pos = 0; pos < size;) {

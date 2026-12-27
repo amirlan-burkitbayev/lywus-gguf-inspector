@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { inspectFile } from '../inspect.mjs';
+import { inspectSplitSet } from '../split.mjs';
 
 const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
 const u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
@@ -124,4 +125,49 @@ test('invalid expected digest and directory inputs fail', t => {
   const path = file(t, fixture());
   assert.throws(() => inspectFile(path, { expectedSha256: 'bad' }), /64 hex/);
   assert.throws(() => inspectFile(join(path, '..')));
+});
+
+const splitMeta = (ordinal, count = 2, total = 2, arch) => [
+  kv('split.no', 2, Buffer.from([ordinal,0])),
+  kv('split.count', 2, Buffer.from([count,0])),
+  kv('split.tensors.count', 5, u32(total)),
+  ...(arch ? [kv('general.architecture',8,str(arch))] : []),
+];
+const shard = (t, ordinal, name, count = 2, total = 2, arch) =>
+  file(t, fixture({ metadata: splitMeta(ordinal,count,total,arch), tensors: name ? [tensor(name)] : [] }));
+test('split set accepts unordered, complete metadata-consistent inputs; no model identity claim', t => {
+  const a = shard(t,0,'a',2,2,'example'), b = shard(t,1,'b');
+  const r = inspectSplitSet([b,a], { sha256: true });
+  assert.equal(r.assessment,'SPLIT_METADATA_CONSISTENT');
+  assert.deepEqual(r.parts.map(p=>p.inputIndex),[1,0]);
+  assert.equal(r.tensorCount,2);
+  assert.equal(r.architecture,'example');
+  assert.match(r.parts[0].sha256,/^[a-f0-9]{64}$/);
+  assert.equal(r.tensorPayloadVerified,false);
+  assert.equal(r.sharedModelIdentityVerified,false);
+  assert.equal(Object.hasOwn(r.parts[0],'tensorNames'),false);
+});
+test('split set rejects missing/duplicate ordinals, repeated shards, inconsistent tensor totals', t => {
+  const a=shard(t,0,'a'), b=shard(t,1,'b');
+  assert.throws(()=>inspectSplitSet([a]),/2–256/);
+  assert.throws(()=>inspectSplitSet([a,a]),/Duplicate shard ordinal/);
+  assert.throws(()=>inspectSplitSet([a,shard(t,1,'a')]),/Duplicate tensor name/);
+  assert.throws(()=>inspectSplitSet([a,shard(t,1,'c',2,3)]),/Inconsistent declared/);
+  assert.throws(()=>inspectSplitSet([a,shard(t,1,null)]),/Combined tensor count/);
+  assert.throws(()=>inspectSplitSet([a,shard(t,1,'c',3)]),/Split numbering or count/);
+  assert.equal(inspectSplitSet([a,b]).tensorCount,2);
+});
+test('split set permits metadata-only first shard, rejects incompatible architecture and metadata types', t => {
+  const a=shard(t,0,null,2,1,'example'), b=shard(t,1,'z',2,1);
+  assert.equal(inspectSplitSet([a,b]).tensorCount,1);
+  assert.throws(()=>inspectSplitSet([a,shard(t,1,'z',2,1,'other')]),/Inconsistent architecture/);
+  const wrong=file(t, fixture({ metadata: [kv('split.no',4,u32(0)),...splitMeta(0,2,1).slice(1)], tensors:[] }));
+  assert.throws(()=>inspectSplitSet([wrong,b]),/split metadata types/);
+});
+test('split-set CLI dispatches and rejects single-file expected hashes in multi-file mode', t => {
+  const a=shard(t,0,'a'), b=shard(t,1,'b');
+  const ok=spawnSync(process.execPath,[CLI,'--split-set','--',b,a],{encoding:'utf8'});
+  assert.equal(ok.status,0); assert.equal(JSON.parse(ok.stdout).shardCount,2);
+  const bad=spawnSync(process.execPath,[CLI,'--split-set','--expect-sha256','0'.repeat(64),'--',a,b],{encoding:'utf8'});
+  assert.equal(bad.status,2);
 });

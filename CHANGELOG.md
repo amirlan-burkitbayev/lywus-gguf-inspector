@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0-dev (unqualified)
+
+- Proposed explicit split-set metadata consistency check, duplicate tensor detection across shards and optional per-file hashing.
+- Added synthetic integration and CLI tests, not yet executed. The stable version remains 0.1.1 until qualification.
+
 ## 0.1.1
 
 - Added synthetic regressions for truncated headers, nested-array limits, split metadata, multi-buffer hashing and invalid inputs.

@@ -13,7 +13,7 @@ This is a proposed engineering backlog, not a delivery guarantee. Contributions 
 - Qualify supported Node versions on Windows, Linux and macOS with repeatable evidence.
 - Test authorized real-world GGUF artifacts and report exact file revision and limitations without distributing model weights.
 - Extend checks to full tensor byte ranges only where precise type layouts are verified; preserve explicit unknown states for unsupported types.
-- Explore complete split-set metadata validation, with exact shard identity and no inference-readiness claim.
+- Qualify the development split-set metadata checker; later evaluate trusted shard identity/manifests without claiming inference readiness.
 - Keep parser resource bounds, error reporting and security guidance current as the public GGUF specification evolves.
 
 The open-source tool will remain independently functional for file inspection. It is not an AI coding agent and does not include a proprietary model, agent orchestration, remote execution or an integrated editor.
