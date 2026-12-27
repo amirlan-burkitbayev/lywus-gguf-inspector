@@ -88,3 +88,40 @@ test('zero-tensor metadata-only header is supported', t => {
   const b = fixture({ tensors: [], payload: Buffer.alloc(0) });
   const report = inspectFile(file(t, b)); assert.equal(report.tensorCount, 0); assert.equal(report.tensorDataOffset, null);
 });
+
+test('every truncation inside a complete header is rejected', t => {
+  const data = fixture();
+  const headerEnd = 24 + kv('general.architecture', 8, str('example')).length + tensor().length;
+  for (let length = 0; length < headerEnd; length++) {
+    assert.throws(() => inspectFile(file(t, data.subarray(0, length))), `accepted incomplete header at ${length}`);
+  }
+});
+test('split-file fields are reported without claiming multi-file validation', t => {
+  const report = inspectFile(file(t, fixture({ metadata: [
+    kv('split.no', 2, Buffer.from([1,0])), kv('split.count', 2, Buffer.from([3,0])),
+    kv('split.tensors.count', 10, u64(123)),
+  ] })));
+  assert.equal(report.metadata['split.no'], 1);
+  assert.equal(report.metadata['split.count'], 3);
+  assert.equal(report.metadata['split.tensors.count'], '123');
+  assert.equal(report.tensorPayloadVerified, false);
+});
+test('nested array decoding respects depth limits and rejects malformed children', t => {
+  const nested = Buffer.concat([u32(9), u64(1), u32(8), u64(1), str('not returned')]);
+  const report = inspectFile(file(t, fixture({ metadata: [kv('other.array', 9, nested)] })));
+  assert.equal(Object.hasOwn(report.metadata, 'other.array'), false);
+  const deep = Buffer.concat([...Array.from({ length: 14 }, () => Buffer.concat([u32(9), u64(1)])), u32(8), u64(1), str('end')]);
+  assert.throws(() => inspectFile(file(t, fixture({ metadata: [kv('other.array', 9, deep)] }))), /nesting/);
+  const invalid = Buffer.concat([u32(255), u64(1)]);
+  assert.throws(() => inspectFile(file(t, fixture({ metadata: [kv('other.array', 9, invalid)] }))), /Unknown array/);
+});
+test('hash crosses the internal one-MiB buffer boundary', t => {
+  const data = fixture({ payload: Buffer.alloc(1024 * 1024 + 131, 0x81) });
+  const expected = createHash('sha256').update(data).digest('hex');
+  assert.equal(inspectFile(file(t, data), { sha256: true }).sha256, expected);
+});
+test('invalid expected digest and directory inputs fail', t => {
+  const path = file(t, fixture());
+  assert.throws(() => inspectFile(path, { expectedSha256: 'bad' }), /64 hex/);
+  assert.throws(() => inspectFile(join(path, '..')));
+});

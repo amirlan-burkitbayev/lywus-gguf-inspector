@@ -36,4 +36,6 @@ Format reference: [GGUF format specification, ggml-org/ggml](https://github.com/
 
 ## Project status
 
-Experimental v0.1.0. The initial synthetic regression suite passed on Windows with Node.js 26.13.1; no real model or Linux/macOS qualification is claimed. Source is available under the [MIT License](LICENSE). The package is intentionally marked private in `package.json` to prevent accidental npm publication; run it directly from source.
+Experimental v0.1.1. The synthetic regression suite passed on Windows with Node.js 26.13.1; no real model or Linux/macOS qualification is claimed. Source is available under the [MIT License](LICENSE). The package is intentionally marked private in `package.json` to prevent accidental npm publication; run it directly from source.
+
+For the current scope and open engineering work, see [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), and [SECURITY.md](SECURITY.md). Real-world feedback and reproducible, non-sensitive fixtures are welcome. No adoption numbers or production deployment claims are asserted.
