@@ -1,10 +1,11 @@
+import { isUtf8 } from 'node:buffer';
 import { openSync, closeSync, readSync, fstatSync, constants } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const LIMIT = Object.freeze({ header: 128 * 1024 * 1024, entries: 100_000,
   tensors: 100_000, arrayItems: 2_000_000, string: 4 * 1024 * 1024, key: 65535 });
 const WIDTH = new Map([[0,1],[1,1],[2,2],[3,2],[4,4],[5,4],[6,4],[7,1],[10,8],[11,8],[12,8]]);
-const UTF8 = new TextDecoder('utf-8', { fatal: true });
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const fail = message => { throw new Error(message); };
 const bounded = (n, limit, what) => {
   if (n > BigInt(limit)) fail(`${what} exceeds inspection limit`);
@@ -39,7 +40,10 @@ class Reader {
   u64() { return this.take(8).readBigUInt64LE(); }
   str(limit = LIMIT.string, keep = true) {
     const length = bounded(this.u64(), limit, 'String');
-    if (!keep) { this.skip(length); return undefined; }
+    if (!keep) {
+      if (!isUtf8(this.take(length))) fail('Invalid UTF-8 string');
+      return undefined;
+    }
     try { return UTF8.decode(this.take(length)); } catch { fail('Invalid or truncated UTF-8 string'); }
   }
   value(type, keep = false, depth = 0) {
@@ -78,7 +82,7 @@ function header(fd, size, includeTensorNames) {
   const tensorCount = bounded(r.u64(), LIMIT.tensors, 'Tensor count');
   const metadataCount = bounded(r.u64(), LIMIT.entries, 'Metadata count');
   const metadata = Object.create(null), metadataTypes = Object.create(null), keys = new Set();
-  let alignment = 32;
+  let alignment = 32, selectedBytes = 0;
   for (let i = 0; i < metadataCount; i++) {
     const key = r.str(LIMIT.key);
     if (!/^[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*$/.test(key) || keys.has(key)) fail('Invalid or duplicate metadata key');
@@ -89,8 +93,15 @@ function header(fd, size, includeTensorNames) {
       if (type !== 4 || !Number.isInteger(value) || value < 8 || value > 65536 || value % 8 !== 0) fail('Unsupported or invalid alignment');
       alignment = value;
     }
-    if (keep) metadataTypes[key] = type;
-    if (keep) metadata[key] = typeof value === 'string' && value.length > 4096 ? { omitted: 'large string', length: value.length } : value;
+    if (keep) {
+      const shown = typeof value === 'string' && value.length > 4096
+        ? { omitted: 'large string', length: value.length } : value;
+      // Count ASCII keys twice (values and types), with an allowance for JSON structure.
+      selectedBytes += 2 * key.length + 128 + (typeof shown === 'string' ? Buffer.byteLength(shown) : 0);
+      if (selectedBytes > 1024 * 1024) fail('Selected metadata exceeds inspection limit');
+      metadataTypes[key] = type;
+      metadata[key] = shown;
+    }
   }
   const names = new Set(), offsets = new Set(), tensorTypes = Object.create(null);
   let maxOffset = -1n;
@@ -117,7 +128,8 @@ function header(fd, size, includeTensorNames) {
 }
 
 export function inspectFile(path, { sha256 = false, expectedSha256, includeTensorNames = false } = {}) {
-  if (expectedSha256 !== undefined && !/^[a-fA-F0-9]{64}$/.test(expectedSha256)) fail('Expected SHA-256 must be 64 hex digits');
+  if (typeof path !== 'string' || !path || /^[\\/]{2}/.test(path)) fail('Expected a local file path without a UNC or device prefix');
+  if (expectedSha256 !== undefined && (typeof expectedSha256 !== 'string' || !/^[a-fA-F0-9]{64}$/.test(expectedSha256))) fail('Expected SHA-256 must be 64 hex digits');
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
     const before = fstatSync(fd, { bigint: true });

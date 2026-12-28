@@ -1,6 +1,6 @@
 {
   "name": "lywus-gguf-inspector",
-  "version": "0.2.0-dev",
+  "version": "0.2.0-rc.1",
   "private": true,
   "license": "MIT",
   "description": "Offline, bounded GGUF metadata and tensor directory inspector",

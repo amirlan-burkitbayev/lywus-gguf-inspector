@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.2.0-dev (unqualified)
+## 0.2.0-rc.1
 
-- Proposed explicit split-set metadata consistency check, duplicate tensor detection across shards and optional per-file hashing.
-- Added synthetic integration and CLI tests, not yet executed. The stable version remains 0.1.1 until qualification.
+- Inspect explicitly listed shards, check split fields and unique tensor names, and optionally hash each file.
+- Preserve leading BOM characters, check discarded strings for UTF-8, bound selected metadata and escape terminal controls.
+- Identify failing inputs, reject conflicting hash options, non-string expectations and explicit UNC/device prefixes.
+- Added Windows synthetic [qualification evidence](QUALIFICATION.md). Stable release remains 0.1.1.
 
 ## 0.1.1
 
