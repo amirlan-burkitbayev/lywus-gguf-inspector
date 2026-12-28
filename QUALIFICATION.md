@@ -1,3 +1,35 @@
+# Advanced inspector qualification
+
+Development baseline `079c169a0f7056613c2ade480bdb44ce4d02eeae`. The package version remains unchanged. This is an unreleased source candidate. See [layout sources and profile](LAYOUTS.md) for the pinned GGML definitions at `96585a55b40f7262bffabb0093e13ed3de24f4e7` and GGUF specification at `1b7fc2e968acd728a254926a97e673ce375e0942`.
+
+## Reproduction
+
+From the source root on each installed runtime, run
+
+```sh
+node -p "process.platform + ' ' + process.arch + ' ' + process.version"
+node --test
+node cli.mjs --help
+```
+
+The following results were observed on Windows x64 with local synthetic fixtures. No skipped tests.
+
+| Source | Node 24.22.3 | Node 26.13.1 |
+| --- | --- | --- |
+| Baseline, this run | Not rerun | 33/33 |
+| Range gate [96287a3](https://github.com/amirlan-burkitbayev/lywus-gguf-inspector/commit/96287a3ff213ac560f0966af306c5039e369c31e) | 42/42 | 42/42 |
+| Comparison gate, this revision | 48/48 | 48/48 |
+
+The [original 33 tests](test/inspect.test.mjs) remained unchanged. [Range regressions](test/ranges.test.mjs) use independent byte expectations for 37 layouts, exact EOF and one byte short, invalid rows, overflow, overlap, profile boundaries and unknown codes. [Comparison regressions](test/diff.test.mjs) cover metadata encoding, ordering, type and shape changes, array contents, output caps, terminal safety, exit codes and errors. During development a test compared a nested Error with a plain object. Its assertion now checks the actual cause code.
+
+## Independent review
+
+Correctness and defensive security reviewers passed the range gate before comparison work began. Reviewers reported 3,840 two-tensor boundary cases and 2,000 seeded mixed-layout directories against independent in-memory checks. A source reviewer checked C and Python storage definitions. The second review passed for header comparison, including all 13 metadata value types, large arrays, output bounds, invalid inputs and sequential file handling. These additional reviewer checks are separate from the reproducible suite totals.
+
+Some Windows tool invocations exited with `0xC0000005` without diagnostic output, including a documentation write and a reviewer invocation. Retries succeeded. Cause unknown. No crash was observed in the final two suite runs. No CI, native loader, model files, performance qualification, Node 22 or other platforms were tested. Declared extent checks do not verify payloads. Matching header comparisons cannot establish file identity.
+
+---
+
 # v0.2.0-rc.1 synthetic qualification
 
 The public development branch started at `6eb1aaf7ff60aef2c923a8cb8870aab4eea65028`. Run the following from the root of the candidate revision using an existing Node installation. No install, network, model or CI service is needed. The suite creates and removes temporary synthetic files.

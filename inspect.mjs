@@ -59,7 +59,10 @@ class Reader {
     if (!Number.isSafeInteger(n) || n < 0 || this.pos + n > this.size) fail('Truncated GGUF');
     if (this.pos + n > LIMIT.header) fail('Header exceeds inspection limit', 'INSPECTION_LIMIT');
   }
-  skip(n) { this.check(n); this.pos += n; }
+  skip(n) {
+    if (this.valueHash) this.take(n);
+    else { this.check(n); this.pos += n; }
+  }
   take(n) {
     this.check(n);
     if (this.begin < 0 || this.pos < this.begin || this.pos + n > this.begin + this.cache.length) {
@@ -75,7 +78,9 @@ class Reader {
       this.cache = b;
     }
     const start = this.pos - this.begin; this.pos += n;
-    return this.cache.subarray(start, start + n);
+    const bytes = this.cache.subarray(start, start + n);
+    this.valueHash?.update(bytes);
+    return bytes;
   }
   u32() { return this.take(4).readUInt32LE(); }
   u64() { return this.take(8).readBigUInt64LE(); }
@@ -116,7 +121,7 @@ class Reader {
 }
 
 const keepKey = key => /^(general\.(architecture|name|file_type|quantization_version|alignment)|split\.(no|count|tensors\.count)|[a-z0-9_-]+\.(context_length|embedding_length|block_count|attention\.head_count|attention\.head_count_kv))$/.test(key);
-function header(fd, size, includeTensorNames) {
+function header(fd, size, includeTensorNames, comparison) {
   const r = new Reader(fd, size);
   if (!r.take(4).equals(Buffer.from('GGUF'))) fail('Not a GGUF file');
   const version = r.u32();
@@ -124,14 +129,24 @@ function header(fd, size, includeTensorNames) {
   const tensorCount = bounded(r.u64(), LIMIT.tensors, 'Tensor count');
   const metadataCount = bounded(r.u64(), LIMIT.entries, 'Metadata count');
   const metadata = Object.create(null), metadataTypes = Object.create(null), keys = new Set();
-  let alignment = 32, selectedBytes = 0;
+  let alignment = 32, selectedBytes = 0, keyBytes = 0;
   for (let i = 0; i < metadataCount; i++) {
     const key = r.str(LIMIT.key);
     if (!/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/.test(key)) fail('Unsupported metadata key', 'UNSUPPORTED_FORMAT');
     if (keys.has(key)) fail('Invalid or duplicate metadata key');
     keys.add(key);
+    keyBytes += key.length;
+    if (comparison && keyBytes > 8 * 1024 * 1024) fail('Diff key budget exceeded', 'INSPECTION_LIMIT');
     const type = r.u32(); const keep = keepKey(key);
+    // Hash exactly the encoded value as consumed, including nested array framing.
+    if (comparison) r.valueHash = createHash('sha256');
     const value = r.value(type, keep);
+    if (comparison) {
+      const field = { type, valueSha256: r.valueHash.digest('hex') };
+      r.valueHash = undefined;
+      if (keep && value !== null && (typeof value !== 'string' || value.length <= 256)) field.preview = value;
+      comparison.metadata.set(key, field);
+    }
     if (key === 'general.alignment') {
       if (type !== 4 || !value) fail('Invalid alignment');
       if (value < 8 || value > 65536 || (value & (value - 1))) fail('Unsupported alignment', 'UNSUPPORTED_LAYOUT');
@@ -161,6 +176,7 @@ function header(fd, size, includeTensorNames) {
     const type = r.u32(); const offset = r.u64();
     if (offset % BigInt(alignment) !== 0n) fail('Unaligned tensor offset');
     ranges.push({ offset, bytes: tensorBytes(type, shape, i + 1), index: i + 1 });
+    comparison?.tensors.set(name, { type, shape: shape.map(String) });
     tensorTypes[type] = (tensorTypes[type] ?? 0) + 1;
   }
   const dataStart = r.pos + (alignment - r.pos % alignment) % alignment;
@@ -171,7 +187,17 @@ function header(fd, size, includeTensorNames) {
     assessment: 'HEADER_INSPECTED', tensorBytesChecked, tensorPayloadVerified: false };
 }
 
-export function inspectFile(path, { sha256 = false, expectedSha256, includeTensorNames = false } = {}) {
+export function comparisonIndex(path) {
+  const index = { metadata: new Map(), tensors: new Map() };
+  inspect(path, {}, index);
+  return index;
+}
+
+export function inspectFile(path, options = {}) {
+  return inspect(path, options);
+}
+
+function inspect(path, { sha256 = false, expectedSha256, includeTensorNames = false }, comparison) {
   if (typeof path !== 'string' || !path || /^[\\/]{2}/.test(path)) fail('Expected a local file path without a UNC or device prefix', 'INPUT_ERROR');
   if (expectedSha256 !== undefined && (typeof expectedSha256 !== 'string' || !/^[a-fA-F0-9]{64}$/.test(expectedSha256))) fail('Expected SHA-256 must be 64 hex digits', 'INPUT_ERROR');
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
@@ -179,7 +205,7 @@ export function inspectFile(path, { sha256 = false, expectedSha256, includeTenso
     const before = fstatSync(fd, { bigint: true });
     if (!before.isFile() || before.size > BigInt(Number.MAX_SAFE_INTEGER)) fail('Expected a regular file with a safely representable size', 'INPUT_ERROR');
     const size = Number(before.size);
-    const report = header(fd, size, includeTensorNames);
+    const report = header(fd, size, includeTensorNames, comparison);
     if (sha256 || expectedSha256 !== undefined) {
       const hash = createHash('sha256'), buffer = Buffer.allocUnsafe(1024 * 1024);
       for (let pos = 0; pos < size;) {

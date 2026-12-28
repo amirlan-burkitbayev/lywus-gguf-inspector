@@ -27,9 +27,9 @@ Alignment padding lies outside this payload. The [upstream reader also checks pa
 
 ## Inspection profile
 
-Compare the [GGUF specification](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md#L243-L351) with the [reference reader](https://github.com/ggml-org/llama.cpp/blob/96585a55b40f7262bffabb0093e13ed3de24f4e7/ggml/src/gguf.cpp#L445-L815).
+Compare the [GGUF specification](https://github.com/ggml-org/ggml/blob/1b7fc2e968acd728a254926a97e673ce375e0942/docs/gguf.md#L269-L390) with the [reference reader](https://github.com/ggml-org/llama.cpp/blob/96585a55b40f7262bffabb0093e13ed3de24f4e7/ggml/src/gguf.cpp#L445-L815).
 
 - The specification includes big-endian v3. The native reader accepts native-endian v2 and v3. Inspection supports only little-endian v3.
 - The specification calls for a multiple of eight. The reader requires a positive power of two. Inspection uses powers of two from 8 to 65,536, default 32.
 - The specification allows up to 64 bytes per tensor name. The reader reserves a terminator in its default 64-byte buffer. Inspection accepts unique, nonempty UTF-8 names up to 63 bytes without NUL and one to four positive dimensions. Zero-size layouts are outside this profile.
-- The specification describes dotted ASCII lower_snake_case keys up to 65,535 bytes. The reader allows a wider grammar. Inspection accepts nonempty dot-separated segments containing ASCII letters, digits, underscores or hyphens. This accommodates uppercase extensions, indexed keys and [hyphenated upstream architecture names](https://github.com/ggml-org/llama.cpp/blob/96585a55b40f7262bffabb0093e13ed3de24f4e7/gguf-py/gguf/constants.py#L1640-L1701). Bounded nested arrays can be inspected even though this reader rejects them.
+- The specification describes dotted ASCII lower_snake_case keys up to 65,535 bytes. The reader allows a wider grammar. Inspection accepts nonempty dot-separated segments containing ASCII letters, digits, underscores or hyphens. This accommodates uppercase extensions, indexed keys and [hyphenated upstream architecture names](https://github.com/ggml-org/llama.cpp/blob/96585a55b40f7262bffabb0093e13ed3de24f4e7/gguf-py/gguf/constants.py#L1689-L1749). Bounded nested arrays can be inspected even though this reader rejects them.

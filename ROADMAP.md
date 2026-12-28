@@ -4,6 +4,7 @@ This is a proposed engineering backlog, not a delivery guarantee. Contributions 
 
 ## Completed scope
 
+- Deterministic header comparison with bounded output.
 - Bounded offline GGUF v3 little-endian header inspection.
 - Selected metadata, raw tensor type counts, checked tensor extents and optional SHA-256.
 - Synthetic malformed-input and CLI regression tests.
