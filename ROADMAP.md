@@ -5,7 +5,7 @@ This is a proposed engineering backlog, not a delivery guarantee. Contributions 
 ## Completed scope
 
 - Bounded offline GGUF v3 little-endian header inspection.
-- Selected metadata, raw tensor type counts, offset checks and optional SHA-256.
+- Selected metadata, raw tensor type counts, checked tensor extents and optional SHA-256.
 - Synthetic malformed-input and CLI regression tests.
 - Explicit split-set checks and per-file digests tested with synthetic Windows fixtures.
 
@@ -13,7 +13,6 @@ This is a proposed engineering backlog, not a delivery guarantee. Contributions 
 
 - Qualify supported Node versions on Windows, Linux and macOS with repeatable evidence.
 - Test authorized real-world GGUF artifacts and report exact file revision and limitations without distributing model weights.
-- Extend checks to full tensor byte ranges only where precise type layouts are verified; preserve explicit unknown states for unsupported types.
 - Check interoperability with upstream split files and evaluate trusted shard identity/manifests without claiming inference readiness.
 - Keep parser resource bounds, error reporting and security guidance current as the public GGUF specification evolves.
 

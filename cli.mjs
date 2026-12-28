@@ -33,6 +33,6 @@ try {
   }
 } catch (error) {
   // JSON encoding prevents control characters in filenames from becoming terminal commands.
-  console.error(json({ error: String(error.message) }));
+  console.error(json({ error: String(error.message), code: error.code ?? error.cause?.code ?? 'INPUT_ERROR' }));
   process.exitCode = 2;
 }

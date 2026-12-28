@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Check declared tensor extents with pinned GGML layouts. Reject truncated, overlapping and overflowing ranges. Classify unknown and unsupported inputs separately.
+- Restrict alignment and tensor names to the documented profile and recognize hyphenated architecture keys.
+
 ## 0.2.0-rc.1
 
 - Inspect explicitly listed shards, check split fields and unique tensor names, and optionally hash each file.
