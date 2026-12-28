@@ -11,7 +11,7 @@ node cli.mjs --help
 
 ## Observed results
 
-Windows x64, Node.js 26.13.1. The original 21 tests passed. Before fixes, 6 of 29 tests failed with the first eight additional cases. The final suite passed 33 of 33 with no skips. The test file is [test/inspect.test.mjs](test/inspect.test.mjs).
+Windows x64, Node.js 26.13.1 and 24.22.3. Baseline and pre-fix checks used 26.13.1. The original 21 tests passed. Before fixes, 6 of 29 tests failed with the first eight additional cases. The final suite passed 33 of 33 with no skips on both runtimes at f16c7f3328e91fa94e527bdb036938a25256f48a. This evidence update changes documentation only. The test file is [test/inspect.test.mjs](test/inspect.test.mjs).
 
 | Area | Evidence |
 | --- | --- |

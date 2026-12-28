@@ -37,7 +37,7 @@ Format reference: [GGUF format specification, ggml-org/ggml](https://github.com/
 
 ## Project status
 
-v0.2.0-rc.1 passed 33 synthetic tests on Windows x64 with Node.js 26.13.1. See [qualification evidence](QUALIFICATION.md) for reproduction steps and remaining gaps. Stable version 0.1.1 remains unchanged. Source is available under the [MIT License](LICENSE). The package is intentionally marked private in `package.json` to prevent accidental npm publication; run it directly from source.
+v0.2.0-rc.1 passed 33 synthetic tests on Windows x64 with Node.js 24.22.3 and 26.13.1. See [qualification evidence](QUALIFICATION.md) for reproduction steps and remaining gaps. Stable version 0.1.1 remains unchanged. Source is available under the [MIT License](LICENSE). The package is intentionally marked private in `package.json` to prevent accidental npm publication; run it directly from source.
 
 For the current scope and open engineering work, see [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), and [SECURITY.md](SECURITY.md). Real-world feedback and reproducible, non-sensitive fixtures are welcome. No adoption numbers or production deployment claims are asserted.
 
